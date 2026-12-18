@@ -1,8 +1,8 @@
 {
-  "notes": "גל עיני V600 — מסגור רצפים ומילים בפסוק, צבעים ורקע רציף בין אותיות המילה, שמירת פרויקט ותמונה ושחזור עבודה. חלצו את העדכון לתיקיית התוכנה והפעילו GalEinai_V600.exe פעם אחת.",
+  "notes": "גל עיני V607 — איתור משנית אחת או כמה משניות בטבלה, סינון הפיך בסימן !, חזרה לצופן הקודם ושמירת מיקום התצוגה. חלצו את העדכון לתיקיית התוכנה והפעילו GalEinai_V607.exe פעם אחת.",
   "mandatory": false,
-  "version": "V600",
-  "sha256": "5D4330F4B2EAB11A1C2A52B98901D52BAB5A900B141F4812FE068F8DD8D473A9",
-  "size": 11087172,
-  "installer_url": "https://neriyado20-lab.github.io/downloads/Gal_Einai_Windows_V600_update_only.zip"
+  "version": "V607",
+  "sha256": "1E21FA26C5CDA93F2B5B9ECE520748A3A41BFC8664E6AF98F15A3F823B3AF61F",
+  "size": 11521332,
+  "installer_url": "https://neriyado20-lab.github.io/downloads/Gal_Einai_Windows_V607_update_only.zip"
 }
