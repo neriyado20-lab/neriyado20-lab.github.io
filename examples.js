@@ -1126,6 +1126,142 @@
     writeSeen(seen);
   }
 
+  function archiveFiles(item) {
+    function safe(value) {
+      if (!value) return "";
+      try {
+        const u = new URL(value, location.href);
+        if (u.protocol !== "https:" && !(u.protocol === "http:" && u.origin === location.origin)) return "";
+        if (u.username || u.password) return "";
+        return u.href;
+      } catch { return ""; }
+    }
+    const raw = safe(item.url);
+    const projectLink = safe(markerValue(item.description, "project")) || raw;
+    let project = "";
+    if (projectLink) {
+      const u = new URL(projectLink);
+      const inner = /\/web\.html$/i.test(u.pathname) ? safe(u.searchParams.get("project")) : projectLink;
+      if (inner && /\.json$/i.test(new URL(inner).pathname)) project = inner;
+    }
+    const image = safe(markerValue(item.description, "image")) ||
+      (raw && /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(new URL(raw).pathname) ? raw : "");
+    return { image, project, file: !image && !project ? raw : "" };
+  }
+
+  async function archiveDownload(item, url, kind) {
+    const response = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" });
+    if (!response.ok) throw new Error("הקובץ אינו זמין להורדה.");
+    const blob = await response.blob();
+    if (!blob.size || /text\/html/i.test(blob.type)) throw new Error("השרת לא החזיר קובץ מתאים.");
+    let suffix = ".bin";
+    if (kind === "project") {
+      const data = JSON.parse(await blob.text());
+      if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("קובץ הפרויקט אינו תקין.");
+      suffix = ".gal_einai.json";
+    } else if (kind === "image") {
+      const ext = new URL(url).pathname.match(/\.(png|jpe?g|webp|gif|bmp|avif)$/i);
+      suffix = ext ? ext[0] : ".png";
+    } else if (/\.pdf$/i.test(new URL(url).pathname)) suffix = ".pdf";
+    if (!effectiveManagerMode()) return;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = String(item.title || "צופן").replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 120) + suffix;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  }
+
+  function archiveOptions(item, seen) {
+    const { image, project, file } = archiveFiles(item);
+    const box = document.createElement("details");
+    box.className = "cipher-archive-options";
+    const summary = document.createElement("summary");
+    summary.textContent = "אפשרויות נוספות";
+    summary.className = "button secondary";
+    const controls = document.createElement("div");
+    controls.className = "archive-actions";
+    box.append(summary, controls);
+    function action(label, callback, danger = false) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "button secondary" + (danger ? " danger-button" : "");
+      button.textContent = label;
+      button.addEventListener("click", async () => {
+        if (!effectiveManagerMode() || !isArchivedStatus(contentById.get(item.id))) return;
+        button.disabled = true;
+        try { await callback(); }
+        catch (e) { alert(e.message || "הפעולה נכשלה."); }
+        finally { button.disabled = false; }
+      });
+      controls.append(button);
+    }
+    action("צפייה למנהל", () => {
+      const dialog = document.createElement("dialog");
+      dialog.className = "cipher-archive-preview";
+      const title = document.createElement("h2");
+      title.textContent = item.title || "צופן בארכיון";
+      const close = document.createElement("button");
+      close.className = "button secondary";
+      close.textContent = "סגור";
+      close.onclick = () => dialog.close();
+      const description = document.createElement("p");
+      description.textContent = cleanDescription(item.description);
+      dialog.append(close, title, description);
+      if (image) {
+        const img = document.createElement("img");
+        img.alt = "תמונת הצופן";
+        img.referrerPolicy = "no-referrer";
+        img.onerror = () => img.replaceWith("טעינת התמונה נכשלה.");
+        img.src = image;
+        dialog.append(img);
+      }
+      if (project || file) {
+        const open = document.createElement("a");
+        open.className = "button primary";
+        open.textContent = project ? "פתח בגל עיני בדפדפן" : "צפה בקובץ";
+        open.href = project ? "web.html?project=" + encodeURIComponent(project) : file;
+        open.target = "_blank";
+        open.rel = "noopener noreferrer";
+        dialog.append(open);
+      }
+      const help = document.createElement("p");
+      help.textContent = project ? "לפתיחה במחשב הורד את הפרויקט ובחר בגל עיני ״קובץ״ ואז ״פתח פרויקט״." :
+        image ? "לצופן זה שמורה תמונה בלבד. לפתיחה כפרויקט נדרש קובץ JSON." : file ? "" : "לא נמצא קובץ מצורף.";
+      dialog.append(help);
+      dialog.onclose = () => dialog.remove();
+      document.body.append(dialog);
+      dialog.showModal();
+    });
+    if (image) action("הורד תמונה", () => archiveDownload(item, image, "image"));
+    if (project) {
+      action("הורד פרויקט למחשב", () => archiveDownload(item, project, "project"));
+      action("פתח בגל עיני בדפדפן", () => window.open("web.html?project=" + encodeURIComponent(project), "_blank", "noopener,noreferrer"));
+    }
+    if (file) action("הורד קובץ", () => archiveDownload(item, file, "file"));
+    action("מחק מהארכיון", async () => {
+      if (!confirm("למחוק לצמיתות את הרשומה ״" + (item.title || "צופן") + "״ מהארכיון? לא ניתן לשחזר אותה מכאן. הקבצים באחסון יישארו.")) return;
+      if (!supabaseClient || !ADMIN_EMAILS.has(await currentSupabaseAdminEmail()) || !effectiveManagerMode())
+        throw new Error("יש להתחבר לחשבון המנהל לפני מחיקה.");
+      let query = supabaseClient.from("admin_content").delete().eq("id", item.id).eq("type", "example").eq("status", item.status);
+      if (item.updated_at) query = query.eq("updated_at", item.updated_at);
+      const { data, error } = await query.select("id");
+      if (error) throw error;
+      if (data?.length !== 1 || data[0].id !== item.id) throw new Error("המחיקה לא אושרה. רענן את הארכיון ובדוק את הרשאות המנהל.");
+      contentById.delete(item.id);
+      writeLocalArchivedContent(readLocalArchivedContent().filter(entry => entry.id !== item.id));
+      forgetArchivedStaticId(item);
+      document.querySelectorAll("[data-example-id]").forEach(card => {
+        if (itemIdForCard(card) === item.id) card.remove();
+      });
+      renderManagerArchive(seen);
+      applyFilter(seen);
+      updateVaultPicker();
+    }, true);
+    return box;
+  }
+
   function renderManagerArchive(seen) {
     const panel = document.getElementById("examplesManagerArchive");
     const list = document.getElementById("examplesArchiveList");
@@ -1135,6 +1271,8 @@
     const items = archivedItems();
     const archiveOpen = effectiveManagerMode() && toggle?.getAttribute("aria-expanded") === "true";
     panel.hidden = !archiveOpen;
+    if (!archiveOpen) document.querySelectorAll("dialog.cipher-archive-preview").forEach(d => d.close());
+    if (!effectiveManagerMode()) list.replaceChildren();
     count.textContent = `${items.length} בארכיון`;
     if (toggle) {
       toggle.hidden = !effectiveManagerMode();
@@ -1187,7 +1325,8 @@
       };
       actions.append(
         changeStatus("פרסם מחדש", "active"),
-        changeStatus("תאריכי עבר", "past_dates")
+        changeStatus("תאריכי עבר", "past_dates"),
+        archiveOptions(item, seen)
       );
       row.append(text, actions);
       list.appendChild(row);
