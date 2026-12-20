@@ -1173,6 +1173,18 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   }
 
+  function desktopProjectLink(project) {
+    if (!project) return "";
+    const url = new URL(project);
+    const source = url.origin === "https://neriyado20-lab.github.io" ? "site"
+      : url.origin === SUPABASE_URL ? "storage" : "";
+    const prefix = source === "site" ? "/ciphers/" : "/storage/v1/object/public/public-ciphers/ciphers/";
+    if (!source || !url.pathname.startsWith(prefix)) return "";
+    const name = url.pathname.slice(prefix.length);
+    if (!/^[a-z0-9_-][a-z0-9_.-]{0,190}\.json$/i.test(name) || name.includes("..")) return "";
+    return "galeinai-project://open/" + source + "/" + name;
+  }
+
   function archiveOptions(item, seen) {
     const { image, project, file } = archiveFiles(item);
     const box = document.createElement("details");
@@ -1227,6 +1239,13 @@
         dialog.append(open);
       }
       const help = document.createElement("p");
+      if (desktopProjectLink(project)) {
+        const local = document.createElement("a");
+        local.className = "button secondary";
+        local.href = desktopProjectLink(project);
+        local.textContent = "פתח בתוכנה במחשב";
+        dialog.append(local);
+      }
       help.textContent = project ? "לפתיחה במחשב הורד את הפרויקט ובחר בגל עיני ״קובץ״ ואז ״פתח פרויקט״." :
         image ? "לצופן זה שמורה תמונה בלבד. לפתיחה כפרויקט נדרש קובץ JSON." : file ? "" : "לא נמצא קובץ מצורף.";
       dialog.append(help);
@@ -1295,7 +1314,23 @@
       title.textContent = item.title || "צופן בארכיון";
       const detail = document.createElement("small");
       detail.textContent = archiveDetailFor(item);
-      text.append(title, detail);
+      const desktop = desktopProjectLink(archiveFiles(item).project);
+      if (desktop) {
+        const local = document.createElement("a");
+        local.href = desktop;
+        local.title = "פתח בגל עיני במחשב זה";
+        local.addEventListener("click", event => {
+          if (!effectiveManagerMode() || !isArchivedStatus(contentById.get(item.id))) event.preventDefault();
+        });
+        local.append(title);
+        text.append(local, detail);
+        const hint = document.createElement("small");
+        hint.textContent = "לחיצה על שם הצופן תפתח אותו בתוכנה במחשב שהוגדר לכך. אם לא נפתח, בחרו באפשרויות נוספות.";
+        hint.style.display = "block";
+        text.append(hint);
+      } else {
+        text.append(title, detail);
+      }
       const actions = document.createElement("div");
       actions.className = "archive-actions";
       const changeStatus = (label, status) => {
