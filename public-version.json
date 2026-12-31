@@ -1,8 +1,8 @@
 {
-  "notes": "גל עיני V607 — איתור משנית אחת או כמה משניות בטבלה, סינון הפיך בסימן !, חזרה לצופן הקודם ושמירת מיקום התצוגה. חלצו את העדכון לתיקיית התוכנה והפעילו GalEinai_V607.exe פעם אחת.",
+  "notes": "גל עיני V609 — החיפוש בטווח מורחב ממשיך גם אחרי טווח ריק. כפתור הכל מאפס גם את טווח הדילוגים. חלצו את העדכון לתיקיית התוכנה והפעילו את GalEinai_V609.exe פעם אחת.",
   "mandatory": false,
-  "version": "V607",
-  "sha256": "1E21FA26C5CDA93F2B5B9ECE520748A3A41BFC8664E6AF98F15A3F823B3AF61F",
-  "size": 11521332,
-  "installer_url": "https://neriyado20-lab.github.io/downloads/Gal_Einai_Windows_V607_update_only.zip"
+  "version": "V609",
+  "sha256": "EACB5A64EA27BB52CC79BEA3DD2118B47605FB846EA8913AA1E41BD30A4285E1",
+  "size": 11524503,
+  "installer_url": "https://neriyado20-lab.github.io/downloads/Gal_Einai_Windows_V609_update_only.zip"
 }
